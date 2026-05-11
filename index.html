@@ -1,0 +1,392 @@
+import React, { useState, useEffect } from 'react';
+import { User, Trophy, Star, ChevronRight, CheckCircle2, XCircle, Home, Play, Award, Zap } from 'lucide-react';
+
+const App = () => {
+  // Game State
+  const [gameState, setGameState] = useState('welcome'); // welcome, input-name, mission-select, quiz, result
+  const [playerName, setPlayerName] = useState('');
+  const [xp, setXp] = useState(0);
+  const [currentMission, setCurrentMission] = useState(null);
+  const [currentQuizIndex, setCurrentQuizIndex] = useState(0);
+  const [missionProgress, setMissionProgress] = useState(new Array(10).fill(false));
+  const [showFeedback, setShowFeedback] = useState(null); // 'correct', 'wrong'
+
+  // Data Misi dan Kuis (Berdasarkan Dokumen)
+  const missions = [
+    {
+      id: 1,
+      title: "Dasar Infrared",
+      quizzes: [
+        { q: "Alat ini mengirimkan sinyal cahaya inframerah ke Arduino. Apa namanya?", type: "image", content: "https://images.unsplash.com/photo-1555664424-778a1e5e1b48?w=200&h=200&fit=crop", options: ["Remote IR", "LCD", "LED", "Resistor"], answer: 0 },
+        { q: "Sensor yang menerima sinyal dari remote disebut...", type: "image", content: "https://images.unsplash.com/photo-1518770660439-4636190af475?w=200&h=200&fit=crop", options: ["IR Receiver", "LDR", "Ultrasonic", "PIR"], answer: 0 },
+        { q: "Remote IR bekerja menggunakan sinar...", type: "text", options: ["Ultraviolet", "Inframerah", "Laser", "X-Ray"], answer: 1 },
+        { q: "Contoh penggunaan IR di rumah adalah...", type: "text", options: ["Kulkas", "Remote TV", "Mesin Cuci", "Lampu Pijar"], answer: 1 },
+        { q: "IR Receiver mengubah cahaya menjadi data...", type: "text", options: ["Analog", "Mekanis", "Digital", "Kimia"], answer: 2 },
+      ]
+    },
+    {
+      id: 2,
+      title: "LCD & I2C",
+      quizzes: [
+        { q: "LCD 16x2 memiliki berapa baris teks?", type: "image", content: "https://images.unsplash.com/photo-1594819047050-99def0f34123?w=200&h=200&fit=crop", options: ["1 Baris", "2 Baris", "3 Baris", "4 Baris"], answer: 1 },
+        { q: "Keunggulan komunikasi I2C adalah...", type: "text", options: ["Lebih lambat", "Kabel lebih sedikit", "Boros Pin", "Sangat mahal"], answer: 1 },
+        { q: "Alamat I2C standar biasanya adalah...", type: "text", options: ["0x27", "0x00", "0xFF", "0x12"], answer: 0 },
+        { q: "Fungsi lcd.backlight() adalah...", type: "text", options: ["Mematikan LCD", "Menghapus teks", "Menyalakan lampu latar", "Memutar teks"], answer: 2 },
+        { q: "Berapa karakter maksimal per baris pada LCD 16x2?", type: "text", options: ["10", "12", "16", "20"], answer: 2 },
+      ]
+    },
+    {
+      id: 3,
+      title: "Pembalap Ducati",
+      quizzes: [
+        { q: "Siapa pembalap dari tim Ducati Lenovo?", type: "image", content: "https://www.motogp.com/en/riders/francesco-bagnaia", options: ["Marc Marquez", "Fabio Quartararo", "Francesco Bagnaia", "Brad Binder"], answer: 2 },
+        { q: "Tim Francesco Bagnaia adalah...", type: "text", options: ["Repsol Honda", "Ducati Lenovo", "Aprilia Racing", "KTM Factory"], answer: 1 },
+        { q: "Warna khas tim Ducati adalah...", type: "text", options: ["Biru", "Hijau", "Merah", "Kuning"], answer: 2 },
+        { q: "Berdasarkan tugas, tombol 1 berfungsi untuk...", type: "text", options: ["Previous", "Next", "Stop", "Reset"], answer: 1 },
+        { q: "Data pembalap Ducati ada di urutan keberapa di list?", type: "text", options: ["Pertama", "Ketiga", "Kelima", "Terakhir"], answer: 0 },
+      ]
+    },
+    {
+      id: 4,
+      title: "Repsol Honda",
+      quizzes: [
+        { q: "Pembalap legendaris di Repsol Honda adalah...", type: "text", options: ["Aleix Espargaro", "Marc Marquez", "Brad Binder", "Fabio Q"], answer: 1 },
+        { q: "Identitas visual utama Repsol Honda...", type: "text", options: ["Oranye", "Hitam", "Ungu", "Putih"], answer: 0 },
+        { q: "Jika menekan tombol Previous di tugas, urutan data bergerak ke...", type: "text", options: ["Bawah", "Samping", "Atas (Mundur)", "Depan"], answer: 2 },
+        { q: "Marc Marquez membela tim...", type: "text", options: ["Yamaha", "KTM", "Honda", "Aprilia"], answer: 2 },
+        { q: "Tim Honda diwakili oleh tim...", type: "text", options: ["Monster Energy", "Red Bull", "Repsol Honda", "Aprilia"], answer: 2 },
+      ]
+    },
+    {
+      id: 5,
+      title: "Yamaha & KTM",
+      quizzes: [
+        { q: "Pembalap Monster Energy Yamaha adalah...", type: "text", options: ["Fabio Quartararo", "Francesco B", "Marc M", "Aleix E"], answer: 0 },
+        { q: "Pembalap Red Bull KTM adalah...", type: "text", options: ["Brad Binder", "Marc Marquez", "Fabio Q", "Aleix E"], answer: 0 },
+        { q: "Fabio Quartararo berasal dari tim...", type: "text", options: ["Ducati", "Yamaha", "KTM", "Aprilia"], answer: 1 },
+        { q: "Brad Binder menggunakan mesin...", type: "text", options: ["Yamaha", "Honda", "KTM", "Ducati"], answer: 2 },
+        { q: "Monster Energy identik dengan warna...", type: "text", options: ["Merah", "Biru", "Hijau/Hitam", "Oranye"], answer: 2 },
+      ]
+    },
+    {
+      id: 6,
+      title: "Aprilia Racing",
+      quizzes: [
+        { q: "Siapa pembalap Aprilia Racing?", type: "text", options: ["Aleix Espargaro", "Brad Binder", "Marc Marquez", "Fabio Q"], answer: 0 },
+        { q: "Aleix Espargaro berada di urutan data ke-...", type: "text", options: ["1", "3", "5", "2"], answer: 2 },
+        { q: "Tim terakhir dalam daftar tugas adalah...", type: "text", options: ["Ducati", "Honda", "Aprilia", "KTM"], answer: 2 },
+        { q: "Warna dominan motor Aprilia...", type: "text", options: ["Hitam", "Oranye", "Putih", "Hijau"], answer: 0 },
+        { q: "Aprilia berasal dari negara...", type: "text", options: ["Jepang", "Italia", "Spanyol", "Jerman"], answer: 1 },
+      ]
+    },
+    {
+      id: 7,
+      title: "Logika Arduino",
+      quizzes: [
+        { q: "CMD_KEY_1 0x30 adalah kode untuk tombol...", type: "text", options: ["Tombol 0", "Tombol 1", "Tombol OK", "Tombol Up"], answer: 1 },
+        { q: "Jika tombol 1 ditekan, LED 1 akan berkedip berapa kali?", type: "text", options: ["2 Kali", "4 Kali", "1 Detik", "Mati"], answer: 1 },
+        { q: "Fungsi pinMode(LED, OUTPUT) diletakkan di...", type: "text", options: ["void setup()", "void loop()", "Di atas", "Di bawah"], answer: 0 },
+        { q: "delay(1000) artinya berhenti selama...", type: "text", options: ["10 detik", "1 detik", "0.1 detik", "1 menit"], answer: 1 },
+        { q: "Fungsi IrReceiver.resume() gunanya untuk...", type: "text", options: ["Mematikan IR", "Menghapus LCD", "Siap terima sinyal lagi", "Reset Arduino"], answer: 2 },
+      ]
+    },
+    {
+      id: 8,
+      title: "Simulasi WOKWI",
+      quizzes: [
+        { q: "Website untuk simulasi online ini adalah...", type: "text", options: ["arduino.cc", "wokwi.com", "google.com", "tinkercad.com"], answer: 1 },
+        { q: "Pin data IR dihubungkan ke pin Arduino nomor...", type: "text", options: ["Pin 2", "Pin 13", "A0", "VCC"], answer: 0 },
+        { q: "LED 2 dihubungkan ke pin nomor...", type: "text", options: ["2", "3", "5", "7"], answer: 2 },
+        { q: "Kabel yang digunakan untuk menghubungkan komponen...", type: "text", options: ["Kabel Listrik", "Kabel Jumper", "Tali", "Solder"], answer: 1 },
+        { q: "Untuk menjalankan kode, kita menekan tombol...", type: "text", options: ["Save", "Download", "Start Simulation", "Stop"], answer: 2 },
+      ]
+    },
+    {
+      id: 9,
+      title: "Pin & Koneksi",
+      quizzes: [
+        { q: "GND di Arduino dihubungkan ke...", type: "text", options: ["Positif", "Negatif/Ground", "5V", "Pin Digital"], answer: 1 },
+        { q: "VCC pada sensor biasanya ke tegangan...", type: "text", options: ["12V", "220V", "5V atau 3.3V", "0V"], answer: 2 },
+        { q: "Pin SDA dan SCL digunakan untuk...", type: "text", options: ["LED", "IR", "LCD I2C", "Baterai"], answer: 2 },
+        { q: "Komponen yang membatasi arus LED agar tidak putus...", type: "text", options: ["Kapasitor", "Resistor", "Transistor", "IC"], answer: 1 },
+        { q: "Pin 13 di Arduino Uno memiliki built-in...", type: "text", options: ["Speaker", "Sensor", "LED", "Tombol"], answer: 2 },
+      ]
+    },
+    {
+      id: 10,
+      title: "Final Review",
+      quizzes: [
+        { q: "Tugas akhir meminta tampilan nama pembalap di...", type: "text", options: ["Serial Monitor", "LCD 16x2", "Kertas", "LED"], answer: 1 },
+        { q: "Tombol 2 di tugas berfungsi sebagai...", type: "text", options: ["Next", "Maju", "Previous/Mundur", "Reset"], answer: 2 },
+        { q: "Library untuk mengontrol LCD I2C adalah...", type: "text", options: ["IRremote.h", "LiquidCrystal_I2C.h", "Servo.h", "Wire.h"], answer: 1 },
+        { q: "Berapa total pembalap yang harus dimasukkan ke array?", type: "text", options: ["3", "5", "10", "2"], answer: 1 },
+        { q: "Apa format subjek email pengumpulan tugas?", type: "text", options: ["Tugas Arduino", "Latihan Projek Arduino...", "Nama Saya", "Wokwi Link"], answer: 1 },
+      ]
+    }
+  ];
+
+  const handleStart = () => setGameState('input-name');
+  
+  const handleNameSubmit = (e) => {
+    e.preventDefault();
+    if (playerName.trim()) setGameState('mission-select');
+  };
+
+  const startMission = (mission) => {
+    setCurrentMission(mission);
+    setCurrentQuizIndex(0);
+    setGameState('quiz');
+  };
+
+  const handleAnswer = (optionIndex) => {
+    const isCorrect = optionIndex === currentMission.quizzes[currentQuizIndex].answer;
+    
+    if (isCorrect) {
+      setShowFeedback('correct');
+      setXp(prev => prev + 100);
+    } else {
+      setShowFeedback('wrong');
+    }
+
+    setTimeout(() => {
+      setShowFeedback(null);
+      if (currentQuizIndex < currentMission.quizzes.length - 1) {
+        setCurrentQuizIndex(prev => prev + 1);
+      } else {
+        // Mission complete
+        const newProgress = [...missionProgress];
+        newProgress[currentMission.id - 1] = true;
+        setMissionProgress(newProgress);
+        setGameState('mission-select');
+      }
+    }, 1200);
+  };
+
+  // Main UI Components
+  return (
+    <div className="min-h-screen bg-slate-900 text-white font-sans selection:bg-cyan-500 flex flex-col items-center justify-center p-4">
+      
+      {/* HUD / Header */}
+      {gameState !== 'welcome' && (
+        <div className="fixed top-0 left-0 right-0 p-4 flex justify-between items-center bg-slate-800/80 backdrop-blur-md border-b border-slate-700 z-50">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-cyan-500 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+              <User className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <p className="text-xs text-slate-400 uppercase font-bold tracking-wider">Pembalap</p>
+              <p className="font-bold text-cyan-400">{playerName || 'Guest'}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="text-right">
+              <p className="text-xs text-slate-400 uppercase font-bold tracking-wider">Level XP</p>
+              <div className="flex items-center gap-2">
+                <Zap className="w-4 h-4 text-yellow-400 fill-yellow-400" />
+                <span className="font-black text-xl text-yellow-400">{xp}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 1. Welcome Screen */}
+      {gameState === 'welcome' && (
+        <div className="text-center max-w-lg animate-in fade-in zoom-in duration-500">
+          <div className="relative mb-8 inline-block">
+            <div className="absolute inset-0 bg-cyan-500 blur-3xl opacity-20 animate-pulse"></div>
+            <Trophy className="w-32 h-32 text-cyan-400 mx-auto relative z-10" />
+          </div>
+          <h1 className="text-5xl font-black mb-4 tracking-tighter italic">
+            MOTOGP <span className="text-cyan-500 tracking-normal not-italic">ARDUINO</span> QUEST
+          </h1>
+          <p className="text-slate-400 text-lg mb-8 leading-relaxed">
+            Selamat datang, Calon Insinyur! Siap menguji pengetahuanmu tentang Remote Infrared, LCD, dan Pembalap MotoGP?
+          </p>
+          <button 
+            onClick={handleStart}
+            className="group relative px-8 py-4 bg-cyan-600 rounded-2xl font-bold text-xl overflow-hidden transition-all hover:scale-105 active:scale-95 shadow-xl shadow-cyan-900/40"
+          >
+            <div className="absolute inset-0 bg-gradient-to-r from-cyan-400 to-blue-500 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+            <span className="relative flex items-center gap-2">
+              Mulai Petualangan <Play className="w-5 h-5 fill-current" />
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* 2. Input Name Screen */}
+      {gameState === 'input-name' && (
+        <div className="w-full max-w-md p-8 bg-slate-800 rounded-3xl border border-slate-700 shadow-2xl animate-in slide-in-from-bottom-8 duration-500">
+          <h2 className="text-2xl font-bold mb-6 text-center">Siapa Namamu, Pembalap?</h2>
+          <form onSubmit={handleNameSubmit} className="space-y-6">
+            <div className="relative">
+              <input 
+                type="text" 
+                value={playerName}
+                onChange={(e) => setPlayerName(e.target.value)}
+                placeholder="Masukkan nama kerenmu..."
+                className="w-full bg-slate-900 border-2 border-slate-700 rounded-xl px-4 py-4 text-lg focus:border-cyan-500 focus:outline-none transition-colors placeholder:text-slate-600"
+                autoFocus
+              />
+            </div>
+            <button 
+              type="submit"
+              className="w-full py-4 bg-cyan-600 rounded-xl font-bold text-lg hover:bg-cyan-500 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              disabled={!playerName.trim()}
+            >
+              Lanjutkan <ChevronRight className="w-5 h-5" />
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* 3. Mission Select Screen */}
+      {gameState === 'mission-select' && (
+        <div className="w-full max-w-4xl pt-24 pb-12 animate-in fade-in duration-700">
+          <div className="flex items-center justify-between mb-8">
+            <h2 className="text-3xl font-black italic tracking-tight">PILIH MISI</h2>
+            <div className="bg-slate-800 px-4 py-2 rounded-full border border-slate-700">
+              <span className="text-slate-400 font-bold">Progress: </span>
+              <span className="text-cyan-400 font-black">{missionProgress.filter(Boolean).length}/10</span>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            {missions.map((m, idx) => {
+              const isLocked = idx > 0 && !missionProgress[idx - 1];
+              const isCompleted = missionProgress[idx];
+              
+              return (
+                <button
+                  key={m.id}
+                  disabled={isLocked}
+                  onClick={() => startMission(m)}
+                  className={`relative p-6 rounded-2xl border-2 text-left transition-all group overflow-hidden ${
+                    isCompleted 
+                      ? 'bg-green-500/10 border-green-500/50 hover:bg-green-500/20' 
+                      : isLocked 
+                        ? 'bg-slate-800/50 border-slate-800 opacity-50 cursor-not-allowed' 
+                        : 'bg-slate-800 border-slate-700 hover:border-cyan-500 hover:scale-105 active:scale-95'
+                  }`}
+                >
+                  <div className="mb-2 flex justify-between items-start">
+                    <span className={`text-4xl font-black ${isCompleted ? 'text-green-400' : 'text-slate-600 group-hover:text-cyan-500'}`}>
+                      {idx + 1}
+                    </span>
+                    {isCompleted && <CheckCircle2 className="w-6 h-6 text-green-400" />}
+                  </div>
+                  <p className="font-bold text-sm uppercase tracking-wider leading-tight">{m.title}</p>
+                  {!isLocked && !isCompleted && (
+                    <div className="mt-4 flex items-center gap-1 text-[10px] font-bold text-cyan-400 uppercase">
+                      <Star className="w-3 h-3 fill-current" /> 500 XP
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {missionProgress.every(Boolean) && (
+            <div className="mt-12 p-8 bg-gradient-to-r from-yellow-500/20 to-amber-500/20 rounded-3xl border border-yellow-500/50 text-center animate-bounce">
+              <Award className="w-16 h-16 text-yellow-400 mx-auto mb-4" />
+              <h3 className="text-2xl font-bold text-yellow-400">LEGENDARY ENGINEER!</h3>
+              <p className="text-slate-300">Kamu telah menyelesaikan semua misi Arduino MotoGP.</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 4. Quiz Screen */}
+      {gameState === 'quiz' && currentMission && (
+        <div className="w-full max-w-2xl pt-24 animate-in zoom-in-95 duration-300">
+          {/* Progress Bar */}
+          <div className="mb-8">
+            <div className="flex justify-between items-end mb-2">
+              <span className="text-cyan-400 font-bold uppercase text-xs tracking-widest">Misi {currentMission.id}: {currentMission.title}</span>
+              <span className="text-slate-400 font-bold text-xs">{currentQuizIndex + 1} / {currentMission.quizzes.length}</span>
+            </div>
+            <div className="h-2 w-full bg-slate-800 rounded-full overflow-hidden">
+              <div 
+                className="h-full bg-cyan-500 transition-all duration-500 ease-out shadow-[0_0_10px_rgba(6,182,212,0.5)]"
+                style={{ width: `${((currentQuizIndex + 1) / currentMission.quizzes.length) * 100}%` }}
+              ></div>
+            </div>
+          </div>
+
+          {/* Question Card */}
+          <div className="bg-slate-800 rounded-3xl p-8 border border-slate-700 shadow-2xl relative overflow-hidden">
+            {/* Feedback Overlay */}
+            {showFeedback && (
+              <div className={`absolute inset-0 z-10 flex flex-col items-center justify-center backdrop-blur-sm animate-in fade-in duration-200 ${showFeedback === 'correct' ? 'bg-green-500/20' : 'bg-red-500/20'}`}>
+                {showFeedback === 'correct' ? (
+                  <>
+                    <CheckCircle2 className="w-24 h-24 text-green-400 animate-bounce" />
+                    <p className="text-2xl font-black text-green-400 mt-4">+100 XP!</p>
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="w-24 h-24 text-red-400 animate-shake" />
+                    <p className="text-2xl font-black text-red-400 mt-4">OPS, SALAH!</p>
+                  </>
+                )}
+              </div>
+            )}
+
+            <h3 className="text-2xl font-bold mb-6 leading-snug">
+              {currentMission.quizzes[currentQuizIndex].q}
+            </h3>
+
+            {currentMission.quizzes[currentQuizIndex].type === 'image' && (
+              <div className="mb-8 rounded-2xl overflow-hidden border-4 border-slate-700 aspect-video relative group">
+                <img 
+                  src={currentMission.quizzes[currentQuizIndex].content} 
+                  alt="Quiz" 
+                  className="w-full h-full object-cover transition-transform group-hover:scale-110"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-900/50 to-transparent"></div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-4">
+              {currentMission.quizzes[currentQuizIndex].options.map((opt, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handleAnswer(idx)}
+                  disabled={showFeedback !== null}
+                  className="w-full p-4 text-left bg-slate-900/50 hover:bg-slate-700 border-2 border-slate-700 rounded-xl font-bold transition-all hover:border-cyan-500 active:scale-[0.98] disabled:opacity-50 flex items-center justify-between group"
+                >
+                  <span>{opt}</span>
+                  <div className="w-6 h-6 rounded-full border-2 border-slate-600 group-hover:border-cyan-500 flex items-center justify-center text-[10px] text-slate-500 group-hover:text-cyan-500">
+                    {String.fromCharCode(65 + idx)}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+          
+          <button 
+            onClick={() => setGameState('mission-select')}
+            className="mt-6 flex items-center gap-2 text-slate-500 hover:text-white transition-colors font-bold uppercase text-xs tracking-widest"
+          >
+            <Home className="w-4 h-4" /> Keluar ke Menu
+          </button>
+        </div>
+      )}
+
+      {/* Global Styles for Animations */}
+      <style dangerouslySetInnerHTML={{ __html: `
+        @keyframes shake {
+          0%, 100% { transform: translateX(0); }
+          25% { transform: translateX(-10px); }
+          75% { transform: translateX(10px); }
+        }
+        .animate-shake {
+          animation: shake 0.5s ease-in-out infinite;
+        }
+      `}} />
+    </div>
+  );
+};
+
+export default App;
